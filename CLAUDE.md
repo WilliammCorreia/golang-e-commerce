@@ -51,6 +51,7 @@ Le sujet pénalise le code non maîtrisé et l'usage abusif de l'IA. L'étudiant
 cmd/server          point d'entrée de l'API
 cmd/client          application client
 cmd/admin           application administrateur
+cmd/seed            données de démonstration (développement)
 internal/api        routeur, handlers, middleware, helpers JSON
 internal/apiclient  client HTTP utilisé par les deux applications
 internal/ids        identifiants métier et codes aléatoires
@@ -82,7 +83,7 @@ internal/tui        interfaces Charm et styles communs
 - **`internal/store/store.go`** : `Open(path) (*Store, error)`, `Close()` et `Ping()`.
   - Le `*sql.DB` est un champ privé de `Store` : seul le package `store` écrit du SQL.
   - Chaque domaine ajoute ses requêtes comme méthodes de `*Store`, dans `internal/store/<domaine>.go` (par exemple `func (s *Store) CreateProduct(...)`, qui utilise `s.db`).
-- **`internal/store/schema.go`** : la constante `schema`, exécutée par `Open` au démarrage. Chaque membre y ajoute ses tables avec `CREATE TABLE IF NOT EXISTS`. Tables existantes : `users`, `sessions`.
+- **`internal/store/schema.go`** : la constante `schema`, exécutée par `Open` au démarrage. Chaque membre y ajoute ses tables avec `CREATE TABLE IF NOT EXISTS`. Tables existantes : `users`, `sessions`, `products`, `carts`, `cart_items`, `orders`, `payments`, `order_items`.
 - **`internal/password`** : `Hash(password) (string, error)` et `Check(password, stored) bool`, basées sur PBKDF2. Ne hache jamais un mot de passe autrement.
 - **`cmd/server/main.go`** : `getenv(key, fallback)` et un `http.Server` avec des délais d'expiration.
 
