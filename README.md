@@ -21,6 +21,7 @@ docker compose exec go sh      # ouvre un shell dedans
 Puis, dans le conteneur :
 
 ```sh
+go run ./cmd/seed     # données de démonstration (base vide uniquement)
 go run ./cmd/server   # API
 go run ./cmd/client   # application client
 go run ./cmd/admin    # application administrateur
@@ -29,6 +30,22 @@ go test ./...         # tests
 
 Pour arrêter : `docker compose down`.
 
+## Données de démonstration
+
+`go run ./cmd/seed` remplit une base vide (le seed s'arrête si des comptes
+existent déjà) avec un catalogue, des comptes et des commandes :
+
+| Compte | Mot de passe | Rôle |
+|---|---|---|
+| `admin@boutique.fr` | `AdminBoutique2026!` | administrateur |
+| `alice@example.com` | `AliceBoutique2026!` | une commande payée, une annulée |
+| `bruno@example.com` | `BrunoBoutique2026!` | un panier rempli, une commande en attente |
+| `charlie@example.com` | `CharlieBoutique2026!` | compte non confirmé, code `ABC123` |
+
+Produits du catalogue : `PDT-CLAVIE`, `PDT-SOURIS`, `PDT-ECRAN1`,
+`PDT-CASQUE`, `PDT-THE001` et `PDT-CAHIER`. Pour repartir de zéro, supprime
+`ecommerce.db` puis relance le seed.
+
 ## Organisation du code
 
 ```
@@ -36,6 +53,7 @@ cmd/
   server/     point d'entrée de l'API
   client/     point d'entrée de l'application client
   admin/      point d'entrée de l'application administrateur
+  seed/       données de démonstration (développement)
 internal/
   api/        routeur, handlers, middleware d'authentification
   apiclient/  client HTTP utilisé par les deux applications
