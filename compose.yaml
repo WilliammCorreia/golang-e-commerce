@@ -5,6 +5,8 @@ services:
     working_dir: /home/go
     tty: true
     stdin_open: true
+    environment:
+      COLORTERM: truecolor # couleurs 24 bits pour les interfaces Charm (sinon 16 couleurs)
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
