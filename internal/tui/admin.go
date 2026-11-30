@@ -6,10 +6,9 @@ import (
 	"e-commerce/internal/apiclient"
 )
 
-// NewAdminModel crée l'application administrateur, sur le même principe que
-// NewClientModel : un menu dont chaque entrée ouvre un écran de gestion.
+// NewAdminModel crée l'application admin, sur le même principe que NewClientModel.
 func NewAdminModel(api *apiclient.Client) tea.Model {
-	_ = api // utilisé dès que le premier vrai écran sera branché
+	_ = api // servira dès qu'un vrai écran sera branché
 
 	menu := newMenu("Administration", []entree{
 		{"Gérer les produits", func() tea.Model { return newBientot("Gérer les produits") }},

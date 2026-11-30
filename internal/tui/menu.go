@@ -2,19 +2,18 @@ package tui
 
 import tea "charm.land/bubbletea/v2"
 
-// entree est une ligne de menu : son libellé et la fonction qui crée l'écran à
-// ouvrir. ouvrir vaut nil pour la ligne "Quitter".
+// entree est une ligne du menu : son libellé et la fonction qui crée l'écran.
+// ouvrir vaut nil pour la ligne "Quitter".
 type entree struct {
 	libelle string
 	ouvrir  func() tea.Model
 }
 
-// menuModel est un menu vertical, partagé par l'application client et
-// l'application admin : seules les entrées changent.
+// menuModel est le menu vertical, commun au client et à l'admin.
 type menuModel struct {
 	titre   string
 	entrees []entree
-	curseur int // index de la ligne sélectionnée (zero value : la première)
+	curseur int // ligne sélectionnée, la première par défaut
 }
 
 // newMenu crée un menu avec son titre et ses entrées.
@@ -22,14 +21,14 @@ func newMenu(titre string, entrees []entree) menuModel {
 	return menuModel{titre: titre, entrees: entrees}
 }
 
-// Init : rien à faire au démarrage.
+// Init : rien à charger au démarrage.
 func (m menuModel) Init() tea.Cmd { return nil }
 
 // Update déplace le curseur, ouvre l'écran choisi ou quitte.
 func (m menuModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	key, ok := msg.(tea.KeyPressMsg) // assertion de type : est-ce une touche ?
+	key, ok := msg.(tea.KeyPressMsg) // on ne réagit qu'aux touches
 	if !ok {
-		return m, nil // pas une touche : le menu n'a rien à faire
+		return m, nil
 	}
 
 	switch key.String() {
@@ -48,12 +47,12 @@ func (m menuModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if e.ouvrir == nil { // la ligne "Quitter"
 			return m, tea.Quit
 		}
-		return m, Navigate(e.ouvrir()) // on crée l'écran et on demande à l'ouvrir
+		return m, Navigate(e.ouvrir())
 	}
 	return m, nil
 }
 
-// View dessine le titre, les lignes (la sélectionnée en couleur) et l'aide.
+// View affiche le titre, les lignes (la sélectionnée en couleur) et l'aide.
 func (m menuModel) View() tea.View {
 	s := styleTitre.Render(m.titre) + "\n"
 	for i, e := range m.entrees {

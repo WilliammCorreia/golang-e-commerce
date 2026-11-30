@@ -12,7 +12,6 @@ import (
 )
 
 func main() {
-	// L'adresse de l'API vient de la variable d'environnement API_URL.
 	url := os.Getenv("API_URL")
 	if url == "" {
 		url = "http://localhost:8080"

@@ -2,14 +2,12 @@ package tui
 
 import tea "charm.land/bubbletea/v2"
 
-// bientotModel est un écran provisoire pour une fonctionnalité pas encore
-// branchée. Chaque membre le remplace par son vrai écran dans client.go ou
-// admin.go.
+// bientotModel est un écran provisoire, en attendant le vrai écran.
 type bientotModel struct {
 	titre string
 }
 
-// newBientot crée l'écran provisoire qui porte le titre donné.
+// newBientot crée l'écran provisoire avec son titre.
 func newBientot(titre string) tea.Model {
 	return bientotModel{titre: titre}
 }

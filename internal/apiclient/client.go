@@ -10,57 +10,53 @@ import (
 	"time"
 )
 
-// Client gère la communication avec l'API et conserve l'état de la session.
-// Ses champs sont privés : on ne les modifie qu'à travers ses méthodes.
+// Client parle à l'API et garde le jeton de session.
+// Ses champs sont privés : on passe par ses méthodes.
 type Client struct {
-	baseURL    string       // adresse de l'API, sans "/" final
-	token      string       // jeton de session, "" tant qu'on n'est pas connecté
+	baseURL    string       // adresse de l'API, sans "/" à la fin
+	token      string       // vide tant qu'on n'est pas connecté
 	httpClient *http.Client // client HTTP de la bibliothèque standard
 }
 
-// New crée un Client prêt à l'emploi pour l'API située à baseURL.
-// Il faut toujours passer par New : un Client vide aurait un httpClient nil.
+// New crée un Client pour l'API située à baseURL.
+// Toujours passer par New : un Client vide aurait un httpClient nil.
 func New(baseURL string) *Client {
 	return &Client{
-		// On retire le "/" final pour éviter "...8080//orders" à la concaténation.
-		baseURL: strings.TrimRight(baseURL, "/"),
+		baseURL: strings.TrimRight(baseURL, "/"), // évite "...8080//orders"
 		httpClient: &http.Client{
-			Timeout: 10 * time.Second, // on n'attend jamais l'API indéfiniment
+			Timeout: 10 * time.Second, // on n'attend pas l'API indéfiniment
 		},
 	}
 }
 
-// SetToken enregistre le jeton de session après une connexion réussie.
-// Récepteur pointeur : la méthode modifie le Client d'origine, pas une copie.
+// SetToken garde le jeton reçu à la connexion.
+// Récepteur pointeur : on modifie le vrai Client, pas une copie.
 func (c *Client) SetToken(token string) {
 	c.token = token
 }
 
-// IsAuthenticated indique si un jeton de session est actuellement enregistré.
+// IsAuthenticated indique si on a un jeton de session.
 func (c *Client) IsAuthenticated() bool {
 	return c.token != ""
 }
 
-// do prépare et envoie une requête vers l'API, puis renvoie la réponse brute.
-// body est encodé en JSON s'il n'est pas nil. L'appelant doit fermer resp.Body.
+// do envoie une requête et renvoie la réponse brute.
+// body est envoyé en JSON s'il n'est pas nil. L'appelant ferme resp.Body.
 func (c *Client) do(method, path string, body any) (*http.Response, error) {
-	// 1. Préparer le corps : rien par défaut
-	var reader io.Reader // zero value : nil, donc "pas de corps" (cas d'un GET)
+	var reader io.Reader // nil par défaut : pas de corps, comme pour un GET
 	if body != nil {
-		jsonBody, err := json.Marshal(body) // struct Go → octets JSON
+		jsonBody, err := json.Marshal(body) // struct Go vers JSON
 		if err != nil {
 			return nil, fmt.Errorf("encodage JSON : %w", err)
 		}
 		reader = bytes.NewReader(jsonBody)
 	}
 
-	// 2. Créer la requête
 	req, err := http.NewRequest(method, c.baseURL+path, reader)
 	if err != nil {
 		return nil, fmt.Errorf("création de la requête : %w", err)
 	}
 
-	// 3. Les en-têtes
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -68,39 +64,34 @@ func (c *Client) do(method, path string, body any) (*http.Response, error) {
 		req.Header.Set("Authorization", "Bearer "+c.token)
 	}
 
-	// 4. Envoyer : c'est ici qu'on obtient une erreur si le serveur est éteint
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.httpClient.Do(req) // échoue si le serveur est éteint
 	if err != nil {
 		return nil, fmt.Errorf("envoi de la requête : %w", err)
 	}
 	return resp, nil
 }
 
-// APIError représente une réponse d'erreur de l'API (code HTTP hors 2xx).
-// Les interfaces la récupèrent avec errors.As pour réagir selon le code,
-// par exemple revenir à l'écran de connexion sur un 401.
+// APIError est une réponse d'erreur de l'API (code hors 2xx).
+// Les écrans la récupèrent avec errors.As, par exemple pour gérer un 401.
 type APIError struct {
-	StatusCode int    // rempli à la main depuis la réponse HTTP, absent du JSON
-	Message    string `json:"error"` // l'API répond {"error": "..."} (voir writeError)
+	StatusCode int    // rempli depuis la réponse HTTP, pas depuis le JSON
+	Message    string `json:"error"` // l'API répond {"error": "..."}
 }
 
-// Error fait de APIError une erreur Go : elle satisfait l'interface error.
+// Error permet à APIError de satisfaire l'interface error.
 func (e *APIError) Error() string {
 	return fmt.Sprintf("erreur %d : %s", e.StatusCode, e.Message)
 }
 
-// call envoie une requête à l'API avec do, puis lit la réponse :
-//   - en cas de succès (2xx), le JSON reçu remplit out (laisser out à nil
-//     quand il n'y a rien à lire, par exemple un 204 No Content) ;
-//   - sinon, elle renvoie une *APIError avec le code HTTP et le message.
+// call envoie la requête puis lit la réponse : en cas de succès, le JSON remplit out
+// (nil s'il n'y a rien à lire) ; sinon on renvoie une *APIError.
 func (c *Client) call(method, path string, body, out any) error {
 	resp, err := c.do(method, path, body)
 	if err != nil {
-		return err // resp vaut nil ici : on ne doit surtout pas y toucher
+		return err // resp vaut nil ici, on n'y touche pas
 	}
-	defer resp.Body.Close() // le corps est fermé à la sortie, quel que soit le chemin
+	defer resp.Body.Close()
 
-	// Succès : on décode le JSON dans out, si l'appelant attend quelque chose.
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		if out != nil {
 			if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
@@ -110,9 +101,8 @@ func (c *Client) call(method, path string, body, out any) error {
 		return nil
 	}
 
-	// Erreur : on essaie de lire {"error": "..."}. Si le corps n'est pas du JSON
-	// (ex. le 404 en texte brut du ServeMux), on ignore l'échec avec _ : le code
-	// HTTP compte plus que le message.
+	// Le corps n'est pas toujours du JSON (le 404 du ServeMux est du texte),
+	// donc on ignore l'échec du décodage : le code HTTP suffit.
 	var apiErr APIError
 	_ = json.NewDecoder(resp.Body).Decode(&apiErr)
 	apiErr.StatusCode = resp.StatusCode
