@@ -6,14 +6,10 @@ import (
 	"e-commerce/internal/apiclient"
 )
 
-// NewClientModel crée l'application client : son menu principal, dont chaque
-// entrée ouvre un écran. api est le client HTTP que les écrans utilisent pour
-// parler au serveur ; il est capturé par les fonctions ouvrir.
-//
-// Pour brancher un écran, remplacer son newBientot par le vrai constructeur,
-// par exemple : func() tea.Model { return newOrdersScreen(api) }.
+// NewClientModel crée l'application client : un menu dont chaque entrée ouvre un écran.
+// Pour brancher un écran, on remplace son newBientot par le vrai constructeur.
 func NewClientModel(api *apiclient.Client) tea.Model {
-	_ = api // utilisé dès que le premier vrai écran sera branché
+	_ = api // servira dès qu'un vrai écran sera branché
 
 	menu := newMenu("Bienvenue dans notre boutique ♥", []entree{
 		{"Rechercher un produit", func() tea.Model { return newBientot("Rechercher un produit") }},

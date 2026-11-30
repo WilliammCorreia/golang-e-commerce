@@ -7,8 +7,8 @@ import (
 	"time"
 )
 
-// Erreurs de validation d'une carte. Ce sont des erreurs « sentinelles »
-// (module 7) : l'API les teste avec errors.Is pour choisir son message.
+// Erreurs possibles à la validation d'une carte.
+// L'API les reconnaît avec errors.Is pour afficher le bon message.
 var (
 	ErrCardNumber  = errors.New("numéro de carte invalide")
 	ErrCardExpiry  = errors.New("date d'expiration invalide (format MM/AA)")
@@ -16,17 +16,16 @@ var (
 	ErrCardCVC     = errors.New("CVC invalide (3 chiffres)")
 )
 
-// Card est la carte saisie au paiement. Elle voyage seulement dans la requête
-// envoyée à l'API : on ne la stocke jamais, on n'en garde que Last4.
+// Card est la carte saisie au paiement. On ne la stocke jamais :
+// on garde seulement Last4.
 type Card struct {
-	Number string `json:"number"` // ex. "4242 4242 4242 4242" (espaces acceptés)
+	Number string `json:"number"` // ex. "4242 4242 4242 4242", espaces acceptés
 	Expiry string `json:"expiry"` // MM/AA, ex. "12/27"
 	CVC    string `json:"cvc"`    // 3 chiffres
 }
 
 // Validate vérifie la carte et renvoie la première erreur trouvée, ou nil.
-// now est passé en paramètre (et non lu avec time.Now) pour que les tests
-// puissent choisir la date du jour.
+// now est un paramètre pour que les tests choisissent la date du jour.
 func (c Card) Validate(now time.Time) error {
 	number := normalizeNumber(c.Number)
 	if len(number) < 13 || len(number) > 19 || !onlyDigits(number) || !LuhnValid(number) {
@@ -41,25 +40,22 @@ func (c Card) Validate(now time.Time) error {
 	return nil
 }
 
-// Last4 renvoie les 4 derniers chiffres du numéro : la seule partie de la
-// carte qu'on a le droit d'enregistrer.
+// Last4 renvoie les 4 derniers chiffres, la seule partie de la carte qu'on garde.
 func (c Card) Last4() string {
 	number := normalizeNumber(c.Number)
 	if len(number) < 4 {
 		return number
 	}
-	return number[len(number)-4:] // découpage d'une chaîne : de len-4 jusqu'à la fin
+	return number[len(number)-4:]
 }
 
-// LuhnValid applique l'algorithme de Luhn à un numéro composé uniquement de
-// chiffres. En partant de la droite, on double un chiffre sur deux (en
-// retirant 9 si le double dépasse 9), on additionne tout, et le total doit
-// être un multiple de 10.
+// LuhnValid applique l'algorithme de Luhn : en partant de la droite, on double un
+// chiffre sur deux (moins 9 si ça dépasse 9), et la somme doit finir par 0.
 func LuhnValid(number string) bool {
 	sum := 0
-	double := false // le dernier chiffre (tout à droite) n'est pas doublé
+	double := false // le dernier chiffre n'est pas doublé
 	for i := len(number) - 1; i >= 0; i-- {
-		digit := int(number[i] - '0') // '7' - '0' = 7 : l'octet devient un nombre
+		digit := int(number[i] - '0') // '7' - '0' donne 7
 		if double {
 			digit *= 2
 			if digit > 9 {
@@ -67,24 +63,24 @@ func LuhnValid(number string) bool {
 			}
 		}
 		sum += digit
-		double = !double // on alterne : doublé, pas doublé, doublé...
+		double = !double
 	}
 	return sum%10 == 0
 }
 
-// checkExpiry vérifie le format MM/AA et que la carte n'est pas expirée. Une
-// carte reste valable jusqu'à la fin de son mois d'expiration.
+// checkExpiry vérifie le format MM/AA et que la carte n'est pas expirée.
+// Une carte reste valable jusqu'à la fin de son mois.
 func checkExpiry(expiry string, now time.Time) error {
-	mm, aa, ok := strings.Cut(expiry, "/") // "12/27" → "12", "27", true
+	mm, aa, ok := strings.Cut(expiry, "/") // "12/27" donne "12" et "27"
 	if !ok || len(mm) != 2 || len(aa) != 2 || !onlyDigits(mm) || !onlyDigits(aa) {
 		return ErrCardExpiry
 	}
-	month, _ := strconv.Atoi(mm) // pas d'erreur possible : on a vérifié les chiffres
+	month, _ := strconv.Atoi(mm) // ne peut pas échouer, on a vérifié les chiffres
 	year, _ := strconv.Atoi(aa)
 	if month < 1 || month > 12 {
 		return ErrCardExpiry
 	}
-	year += 2000 // "27" → 2027
+	year += 2000
 
 	if year < now.Year() || (year == now.Year() && month < int(now.Month())) {
 		return ErrCardExpired
@@ -92,12 +88,12 @@ func checkExpiry(expiry string, now time.Time) error {
 	return nil
 }
 
-// normalizeNumber retire les espaces qu'on tape souvent entre les groupes.
+// normalizeNumber retire les espaces entre les groupes de chiffres.
 func normalizeNumber(number string) string {
 	return strings.ReplaceAll(number, " ", "")
 }
 
-// onlyDigits indique si s est non vide et ne contient que des chiffres 0-9.
+// onlyDigits indique si s n'est pas vide et ne contient que des chiffres.
 func onlyDigits(s string) bool {
 	if s == "" {
 		return false

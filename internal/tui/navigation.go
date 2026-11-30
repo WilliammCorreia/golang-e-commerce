@@ -2,52 +2,51 @@ package tui
 
 import tea "charm.land/bubbletea/v2"
 
-// NavigateMsg demande à l'application d'afficher un autre écran.
+// NavigateMsg demande d'afficher un autre écran.
 type NavigateMsg struct {
 	Screen tea.Model
 }
 
-// BackMsg demande à l'application de revenir au menu principal.
+// BackMsg demande de revenir au menu principal.
 type BackMsg struct{}
 
-// Navigate renvoie la commande qui ouvre l'écran s. Un écran l'utilise dans
-// son Update : return m, Navigate(nouvelEcran).
+// Navigate renvoie la commande qui ouvre l'écran s.
+// Un écran l'utilise ainsi : return m, Navigate(nouvelEcran).
 func Navigate(s tea.Model) tea.Cmd {
-	// Une tea.Cmd est une fonction qui renvoie un message : bubbletea l'exécute,
-	// puis renvoie ce message à l'Update de l'application.
+	// Une tea.Cmd est une fonction qui renvoie un message à Update.
 	return func() tea.Msg {
 		return NavigateMsg{Screen: s}
 	}
 }
 
-// Back est la commande qui ramène au menu principal. Comme tea.Quit, c'est
-// directement une tea.Cmd : un écran écrit return m, Back.
+// Back ramène au menu principal. Comme tea.Quit, c'est déjà une tea.Cmd :
+// un écran écrit simplement return m, Back.
 func Back() tea.Msg {
 	return BackMsg{}
 }
 
-// app est le modèle racine : il garde le menu et l'écran affiché, et fait
-// suivre chaque message à l'un ou à l'autre.
+// app est le modèle racine : il garde le menu et l'écran ouvert,
+// et transmet chaque message à celui qui est affiché.
 type app struct {
 	menu    tea.Model // le menu principal
-	courant tea.Model // l'écran ouvert depuis le menu ; nil = on affiche le menu
+	courant tea.Model // l'écran ouvert, nil quand on est sur le menu
 }
 
-// newApp crée l'application qui démarre sur le menu donné.
+// newApp crée l'application, qui démarre sur le menu.
 func newApp(menu tea.Model) app {
 	return app{menu: menu}
 }
 
-// Init lance l'éventuelle commande de démarrage du menu.
+// Init lance la commande de démarrage du menu, s'il en a une.
 func (a app) Init() tea.Cmd {
 	return a.menu.Init()
 }
 
-// Update gère la navigation, puis délègue le message à l'écran visible.
+// Update gère la navigation, puis passe le message à l'écran affiché.
 func (a app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
-		if msg.String() == "ctrl+c" { // valable partout, même dans un formulaire
+		if msg.String() == "ctrl+c" { // marche partout, même dans un formulaire
 			return a, tea.Quit
 		}
 	case NavigateMsg:
@@ -58,7 +57,7 @@ func (a app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, nil
 	}
 
-	// Sinon, le message va à l'écran visible, qui renvoie sa version modifiée.
+	// Les autres messages vont à l'écran affiché, qui renvoie sa nouvelle version.
 	var cmd tea.Cmd
 	if a.courant == nil {
 		a.menu, cmd = a.menu.Update(msg)
@@ -68,7 +67,7 @@ func (a app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return a, cmd
 }
 
-// View affiche l'écran visible, en plein écran.
+// View affiche l'écran courant en plein écran.
 func (a app) View() tea.View {
 	var v tea.View
 	if a.courant == nil {
@@ -76,6 +75,6 @@ func (a app) View() tea.View {
 	} else {
 		v = a.courant.View()
 	}
-	v.AltScreen = true // réglé une seule fois ici, pour tous les écrans
+	v.AltScreen = true // réglé ici une fois pour tous les écrans
 	return v
 }

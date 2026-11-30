@@ -2,20 +2,20 @@ package model
 
 import "time"
 
-// OrderStatus est le statut d'une commande. Sa valeur est en anglais (base de
-// données et JSON) ; Label donne le texte français à afficher.
+// OrderStatus est le statut d'une commande, en anglais dans la base et le JSON.
+// Label donne le texte français à afficher.
 type OrderStatus string
 
 // Les cinq statuts possibles d'une commande.
 const (
-	StatusPending   OrderStatus = "pending"   // en attente (commande créée par un admin)
-	StatusPaid      OrderStatus = "paid"      // payée (après un paiement réussi)
+	StatusPending   OrderStatus = "pending"   // en attente (créée par un admin)
+	StatusPaid      OrderStatus = "paid"      // payée
 	StatusShipping  OrderStatus = "shipping"  // en cours de livraison
 	StatusDelivered OrderStatus = "delivered" // livrée
-	StatusCancelled OrderStatus = "cancelled" // annulée, avec une raison obligatoire
+	StatusCancelled OrderStatus = "cancelled" // annulée, avec une raison
 )
 
-// Label renvoie le statut en français, pour l'affichage à l'écran.
+// Label renvoie le statut en français, pour l'écran.
 func (s OrderStatus) Label() string {
 	switch s {
 	case StatusPending:
@@ -33,8 +33,8 @@ func (s OrderStatus) Label() string {
 	}
 }
 
-// Valid indique si s est l'un des cinq statuts connus. L'API l'utilise pour
-// refuser un statut inventé envoyé par un client.
+// Valid indique si s fait partie des cinq statuts.
+// L'API s'en sert pour refuser un statut inventé.
 func (s OrderStatus) Valid() bool {
 	switch s {
 	case StatusPending, StatusPaid, StatusShipping, StatusDelivered, StatusCancelled:
@@ -43,33 +43,31 @@ func (s OrderStatus) Valid() bool {
 	return false
 }
 
-// OrderItem est une ligne de commande. Le prix est figé au moment de l'achat :
+// OrderItem est une ligne de commande. Son prix est figé à l'achat :
 // si le produit change de prix ensuite, la commande garde l'ancien.
 type OrderItem struct {
-	ProductID    string `json:"product_id"`     // identifiant métier, ex. PDT-7D2K8N
-	Name         string `json:"name"`           // nom du produit au moment de l'achat
-	UnitPriceTTC int64  `json:"unit_price_ttc"` // prix unitaire TTC, en centimes
+	ProductID    string `json:"product_id"`     // ex. PDT-7D2K8N
+	Name         string `json:"name"`           // nom du produit
+	UnitPriceTTC int64  `json:"unit_price_ttc"` // en centimes
 	Quantity     int    `json:"quantity"`
 }
 
-// Order est une commande : ses lignes, sa date, son statut et son identifiant
-// métier (ex. CMD-1F2S8B).
+// Order est une commande avec ses lignes, sa date et son statut.
 type Order struct {
-	ID           string      `json:"id"`                      // identifiant métier CMD-XXXXXX
-	UserEmail    string      `json:"user_email"`              // le client, pour l'affichage admin
-	Status       OrderStatus `json:"status"`                  // valeur anglaise, ex. "paid"
+	ID           string      `json:"id"`                      // ex. CMD-1F2S8B
+	UserEmail    string      `json:"user_email"`              // le client, affiché côté admin
+	Status       OrderStatus `json:"status"`                  // ex. "paid"
 	CancelReason string      `json:"cancel_reason,omitempty"` // seulement si annulée
-	CardLast4    string      `json:"card_last4,omitempty"`    // 4 derniers chiffres, jamais plus
+	CardLast4    string      `json:"card_last4,omitempty"`    // les 4 derniers chiffres, rien de plus
 	Items        []OrderItem `json:"items"`
 	CreatedAt    time.Time   `json:"created_at"`
 }
 
-// Total renvoie le montant TTC de la commande, en centimes : la somme des
-// prix unitaires multipliés par les quantités.
+// Total renvoie le montant TTC en centimes : la somme des prix fois les quantités.
 func (o Order) Total() int64 {
-	var total int64 // zero value : 0
+	var total int64
 	for _, item := range o.Items {
-		total += item.UnitPriceTTC * int64(item.Quantity) // conversion explicite (module 2)
+		total += item.UnitPriceTTC * int64(item.Quantity) // Go veut la conversion explicite
 	}
 	return total
 }
