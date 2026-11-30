@@ -3,13 +3,14 @@ package store
 import (
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"e-commerce/internal/model"
 )
 
 // newSeededStore ouvre une base neuve dans un dossier temporaire (supprimé à
-// la fin du test) et la remplit avec les données de démonstration de Vincent.
+// la fin du test), remplie avec le seed de Vincent.
 func newSeededStore(t *testing.T) *Store {
 	t.Helper() // en cas d'échec, Go montre la ligne du test, pas celle-ci
 	s, err := Open(filepath.Join(t.TempDir(), "test.db"))
@@ -135,5 +136,71 @@ func TestListAllOrdersAndGetOrder(t *testing.T) {
 	}
 	if _, err := s.GetOrder("CMD-XXXXXX"); !errors.Is(err, ErrOrderNotFound) {
 		t.Errorf("erreur = %v ; attendu ErrOrderNotFound", err)
+	}
+}
+
+func TestPayCart(t *testing.T) {
+	s := newSeededStore(t)
+	bruno := userID(t, s, "bruno@example.com")
+
+	o, err := s.PayCart(bruno, "4242", "12/27")
+	if err != nil {
+		t.Fatalf("PayCart : %v", err)
+	}
+	if o.Status != model.StatusPaid || o.CardLast4 != "4242" || len(o.Items) != 2 {
+		t.Errorf("commande créée = %+v", o)
+	}
+	if o.Total() != 39598 { // écran 29999 + casque 9599, prix TTC figés
+		t.Errorf("total = %d ; attendu 39598", o.Total())
+	}
+
+	// Le panier est vidé : un deuxième paiement doit être refusé.
+	if _, err := s.PayCart(bruno, "4242", "12/27"); !errors.Is(err, ErrCartEmpty) {
+		t.Errorf("deuxième paiement : erreur = %v ; attendu ErrCartEmpty", err)
+	}
+
+	// Alice a un panier vide, Charlie n'en a pas du tout.
+	for _, email := range []string{"alice@example.com", "charlie@example.com"} {
+		if _, err := s.PayCart(userID(t, s, email), "4242", "12/27"); !errors.Is(err, ErrCartEmpty) {
+			t.Errorf("%s : erreur = %v ; attendu ErrCartEmpty", email, err)
+		}
+	}
+}
+
+func TestUpdateOrderStatus(t *testing.T) {
+	s := newSeededStore(t)
+
+	tests := []struct {
+		name      string
+		reference string
+		status    model.OrderStatus
+		reason    string
+		expected  error
+	}{
+		{"passage en livraison", "CMD-ALICE1", model.StatusShipping, "", nil},
+		{"annulation avec raison", "CMD-BRUNO1", model.StatusCancelled, "Client injoignable", nil},
+		{"annulation sans raison", "CMD-BRUNO1", model.StatusCancelled, "  ", ErrCancelReasonRequired},
+		{"statut inventé", "CMD-ALICE1", model.OrderStatus("lost"), "", ErrInvalidStatus},
+		{"commande inconnue", "CMD-XXXXXX", model.StatusDelivered, "", ErrOrderNotFound},
+		{"une commande annulée repart : la raison s'efface", "CMD-ALICE2", model.StatusPaid, "", nil},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := s.UpdateOrderStatus(tt.reference, tt.status, tt.reason)
+			if !errors.Is(err, tt.expected) {
+				t.Fatalf("erreur = %v ; attendu %v", err, tt.expected)
+			}
+			if tt.expected != nil {
+				return
+			}
+			o, err := s.GetOrder(tt.reference)
+			if err != nil {
+				t.Fatalf("GetOrder : %v", err)
+			}
+			if o.Status != tt.status || o.CancelReason != strings.TrimSpace(tt.reason) {
+				t.Errorf("commande relue = %s / %q ; attendu %s / %q", o.Status, o.CancelReason, tt.status, tt.reason)
+			}
+		})
 	}
 }
