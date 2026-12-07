@@ -1,8 +1,11 @@
 package store
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
+
+	"e-commerce/internal/model"
 
 	"modernc.org/sqlite"
 	sqlite3 "modernc.org/sqlite/lib"
@@ -52,14 +55,31 @@ func (s *Store) ConfirmUser(email, confirmCode string) error {
 	return nil
 }
 
-// ReadUserByEmail récupère un utilisateur dans la base de données avec l'email
-func (s *Store) ReadUserByEmail(email, password string) string, error {
-	res, err := s.db.Exec(
-		`SELECT * FROM users WHERE email = ?`, email
-	)
+// ErrUserNotFound signale qu'aucun compte n'a cet email
+var ErrUserNotFound = errors.New("utilisateur introuvable")
+
+// UserByEmail renvoie le compte qui a cet email
+func (s *Store) UserByEmail(email string) (model.User, error) {
+	var u model.User
+	err := s.db.QueryRow(
+		`SELECT id, email, password_hash, is_admin, confirmed FROM users WHERE email = ?`, email,
+	).Scan(&u.ID, &u.Email, &u.PasswordHash, &u.IsAdmin, &u.Confirmed)
+	if errors.Is(err, sql.ErrNoRows) {
+		return model.User{}, ErrUserNotFound
+	}
 	if err != nil {
-		return fmt.Errorf("récupération de l'utilisateur : %w", err)
+		return model.User{}, fmt.Errorf("lecture de l'utilisateur : %w", err)
 	}
 
-	return res
+	return u, nil
+}
+
+// CreateSession créée une session pour ce user
+func (s *Store) CreateSession(userID int64, token string) error {
+	_, err := s.db.Exec(`INSERT INTO sessions (token, user_id) VALUES (?, ?)`, token, userID)
+	if err != nil {
+		return fmt.Errorf("création de la session : %w", err)
+	}
+
+	return nil
 }

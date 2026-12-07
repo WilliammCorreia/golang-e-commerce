@@ -1,6 +1,7 @@
 package api
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"log"
@@ -119,15 +120,38 @@ func (a *API) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if user, err := a.store.ReadUserByEmail(email, req.Password); err != nil {
-		writeError(w, http.StatusBadRequest, "information de connexion invalide")
+	user, err := a.store.UserByEmail(email)
+	if errors.Is(err, store.ErrUserNotFound) {
+		writeError(w, http.StatusUnauthorized, "email ou mot de passe invalide")
+		return
+	}
+	if err != nil {
+		log.Printf("login : %v", err)
+		writeError(w, http.StatusInternalServerError, "une erreur est survenue")
 		return
 	}
 
-	isPwdCorrect := password.Check(password, user.password_hash)
+	isPwdCorrect := password.Check(req.Password, user.PasswordHash)
 	if !isPwdCorrect {
-		writeError(w, http.StatusUnauthorized, "information de connexion invalide")
+		writeError(w, http.StatusUnauthorized, "email ou mot de passe invalide")
+		return
 	}
 
-	// Créer la session
+	if !user.Confirmed {
+		writeError(w, http.StatusForbidden, "compte non confirmé")
+		return
+	}
+
+	token := rand.Text()
+	if err := a.store.CreateSession(user.ID, token); err != nil {
+		log.Printf("login : %v", err)
+		writeError(w, http.StatusInternalServerError, "une erreur est survenue")
+		return
+	}
+
+	body := map[string]any{
+		"message": "connexion réussie",
+		"data":    map[string]any{"token": token},
+	}
+	writeJSON(w, http.StatusOK, body)
 }

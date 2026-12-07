@@ -21,6 +21,7 @@ func NewRouter(s *store.Store, m Mailer) http.Handler {
 	mux.HandleFunc("GET /health", a.handleHealth)
 	mux.HandleFunc("POST /auth/register", a.handleRegister)
 	mux.HandleFunc("POST /auth/confirm", a.handleConfirm)
+	mux.HandleFunc("POST /auth/login", a.handleLogin)
 	return mux
 }
 
