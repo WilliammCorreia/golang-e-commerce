@@ -155,3 +155,32 @@ func (a *API) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, body)
 }
+
+func (a *API) handleMe(w http.ResponseWriter, r *http.Request) {
+	body := map[string]any{
+		"message": "utilisateur courant",
+		"data":    currentUser(r),
+	}
+	writeJSON(w, http.StatusOK, body)
+}
+
+func (a *API) handleLogout(w http.ResponseWriter, r *http.Request) {
+	token, ok := bearerToken(r)
+	if !ok {
+		log.Print("logout : erreur")
+		writeError(w, http.StatusInternalServerError, "une erreur est survenue")
+		return
+	}
+
+	err := a.store.DeleteSession(token)
+	if err != nil {
+		log.Printf("logout: %v", err)
+		writeError(w, http.StatusInternalServerError, "une erreur est survenue")
+		return
+	}
+
+	body := map[string]any{
+		"message": "session supprimée",
+	}
+	writeJSON(w, http.StatusNoContent, body)
+}

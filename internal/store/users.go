@@ -74,11 +74,42 @@ func (s *Store) UserByEmail(email string) (model.User, error) {
 	return u, nil
 }
 
+// ErrSessionNotFound signale qu'aucune session n'a ce token
+var ErrSessionNotFound = errors.New("session introuvable")
+
+// UserBySession renvoie le compte qui a cette session
+func (s *Store) UserBySession(token string) (model.User, error) {
+	var u model.User
+	err := s.db.QueryRow(
+		`SELECT u.id, u.email, u.password_hash, u.is_admin, u.confirmed
+		FROM sessions s JOIN users u ON u.id = s.user_id
+		WHERE s.token = ?`, token,
+	).Scan(&u.ID, &u.Email, &u.PasswordHash, &u.IsAdmin, &u.Confirmed)
+	if errors.Is(err, sql.ErrNoRows) {
+		return model.User{}, ErrSessionNotFound
+	}
+	if err != nil {
+		return model.User{}, fmt.Errorf("lecture de la session : %w", err)
+	}
+
+	return u, nil
+}
+
 // CreateSession créée une session pour ce user
 func (s *Store) CreateSession(userID int64, token string) error {
 	_, err := s.db.Exec(`INSERT INTO sessions (token, user_id) VALUES (?, ?)`, token, userID)
 	if err != nil {
 		return fmt.Errorf("création de la session : %w", err)
+	}
+
+	return nil
+}
+
+// DeleteSession supprime la session
+func (s *Store) DeleteSession(token string) error {
+	_, err := s.db.Exec(`DELETE FROM sessions WHERE token = ?`, token)
+	if err != nil {
+		return fmt.Errorf("suppression de la session : %w", err)
 	}
 
 	return nil
