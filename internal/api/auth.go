@@ -1,6 +1,7 @@
 package api
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"log"
@@ -12,7 +13,7 @@ import (
 	"e-commerce/internal/store"
 )
 
-type registerRequest struct {
+type authRequest struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
 }
@@ -23,7 +24,7 @@ type confirmRequest struct {
 }
 
 func (a *API) handleRegister(w http.ResponseWriter, r *http.Request) {
-	req := registerRequest{}
+	req := authRequest{}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "erreur lors de la récupération de l'email et du password")
 		return
@@ -104,4 +105,82 @@ func (a *API) handleConfirm(w http.ResponseWriter, r *http.Request) {
 		"data":    map[string]string{"email": email},
 	}
 	writeJSON(w, http.StatusOK, body)
+}
+
+func (a *API) handleLogin(w http.ResponseWriter, r *http.Request) {
+	req := authRequest{}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "erreur lors de la récupération de l'email et du password")
+		return
+	}
+
+	email := strings.ToLower(strings.TrimSpace(req.Email))
+	if !strings.Contains(email, "@") {
+		writeError(w, http.StatusBadRequest, "format de l'email invalide")
+		return
+	}
+
+	user, err := a.store.UserByEmail(email)
+	if errors.Is(err, store.ErrUserNotFound) {
+		writeError(w, http.StatusUnauthorized, "email ou mot de passe invalide")
+		return
+	}
+	if err != nil {
+		log.Printf("login : %v", err)
+		writeError(w, http.StatusInternalServerError, "une erreur est survenue")
+		return
+	}
+
+	isPwdCorrect := password.Check(req.Password, user.PasswordHash)
+	if !isPwdCorrect {
+		writeError(w, http.StatusUnauthorized, "email ou mot de passe invalide")
+		return
+	}
+
+	if !user.Confirmed {
+		writeError(w, http.StatusForbidden, "compte non confirmé")
+		return
+	}
+
+	token := rand.Text()
+	if err := a.store.CreateSession(user.ID, token); err != nil {
+		log.Printf("login : %v", err)
+		writeError(w, http.StatusInternalServerError, "une erreur est survenue")
+		return
+	}
+
+	body := map[string]any{
+		"message": "connexion réussie",
+		"data":    map[string]any{"token": token},
+	}
+	writeJSON(w, http.StatusOK, body)
+}
+
+func (a *API) handleMe(w http.ResponseWriter, r *http.Request) {
+	body := map[string]any{
+		"message": "utilisateur courant",
+		"data":    currentUser(r),
+	}
+	writeJSON(w, http.StatusOK, body)
+}
+
+func (a *API) handleLogout(w http.ResponseWriter, r *http.Request) {
+	token, ok := bearerToken(r)
+	if !ok {
+		log.Print("logout : erreur")
+		writeError(w, http.StatusInternalServerError, "une erreur est survenue")
+		return
+	}
+
+	err := a.store.DeleteSession(token)
+	if err != nil {
+		log.Printf("logout: %v", err)
+		writeError(w, http.StatusInternalServerError, "une erreur est survenue")
+		return
+	}
+
+	body := map[string]any{
+		"message": "session supprimée",
+	}
+	writeJSON(w, http.StatusNoContent, body)
 }
