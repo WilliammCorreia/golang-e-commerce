@@ -23,6 +23,12 @@ type confirmRequest struct {
 	ConfirmCode string `json:"confirm_code"`
 }
 
+// normalizeEmail met l'email en minuscules, sans espaces autour, et vérifie qu'il contient un @ 
+func normalizeEmail(raw string) (string, bool) {
+	email := strings.ToLower(strings.TrimSpace(raw))
+	return email, strings.Contains(email, "@")
+}
+
 func (a *API) handleRegister(w http.ResponseWriter, r *http.Request) {
 	req := authRequest{}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -30,8 +36,8 @@ func (a *API) handleRegister(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	email := strings.ToLower(strings.TrimSpace(req.Email))
-	if !strings.Contains(email, "@") {
+	email, ok := normalizeEmail(req.Email)
+	if !ok {
 		writeError(w, http.StatusBadRequest, "format de l'email invalide")
 		return
 	}
@@ -114,8 +120,8 @@ func (a *API) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	email := strings.ToLower(strings.TrimSpace(req.Email))
-	if !strings.Contains(email, "@") {
+	email, ok := normalizeEmail(req.Email)
+	if !ok {
 		writeError(w, http.StatusBadRequest, "format de l'email invalide")
 		return
 	}
