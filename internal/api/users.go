@@ -1,15 +1,15 @@
 package api
 
 import (
+	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
-	"errors"
 	"strconv"
-	"encoding/json"
 
 	"e-commerce/internal/model"
-	"e-commerce/internal/store"
 	"e-commerce/internal/password"
+	"e-commerce/internal/store"
 )
 
 type createUserRequest struct {
@@ -55,7 +55,7 @@ func (a *API) handleShowUser(w http.ResponseWriter, r *http.Request) {
 
 	u, err := a.store.UserById(id)
 	if errors.Is(err, store.ErrUserNotFound) {
-		writeError(w, http.StatusBadRequest, "utilisateur introuvable")
+		writeError(w, http.StatusNotFound, "utilisateur introuvable")
 		return
 	}
 	if err != nil {
@@ -154,7 +154,7 @@ func (a *API) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		log.Printf("createUser : %v", err)
 		writeError(w, http.StatusInternalServerError, "une erreur est survenue")
-		return	
+		return
 	}
 
 	body := map[string]any{
