@@ -9,29 +9,26 @@ import (
 	"strings"
 
 	"e-commerce/internal/ids"
+	"e-commerce/internal/model"
 	"e-commerce/internal/password"
 	"e-commerce/internal/store"
 )
 
-type authRequest struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
-}
-
-type confirmRequest struct {
-	Email       string `json:"email"`
-	ConfirmCode string `json:"confirm_code"`
+// normalizeEmail met l'email en minuscules, sans espaces autour, et vérifie qu'il contient un @
+func normalizeEmail(raw string) (string, bool) {
+	email := strings.ToLower(strings.TrimSpace(raw))
+	return email, strings.Contains(email, "@")
 }
 
 func (a *API) handleRegister(w http.ResponseWriter, r *http.Request) {
-	req := authRequest{}
+	req := model.AuthRequest{}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "erreur lors de la récupération de l'email et du password")
 		return
 	}
 
-	email := strings.ToLower(strings.TrimSpace(req.Email))
-	if !strings.Contains(email, "@") {
+	email, ok := normalizeEmail(req.Email)
+	if !ok {
 		writeError(w, http.StatusBadRequest, "format de l'email invalide")
 		return
 	}
@@ -72,7 +69,7 @@ func (a *API) handleRegister(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) handleConfirm(w http.ResponseWriter, r *http.Request) {
-	req := confirmRequest{}
+	req := model.ConfirmRequest{}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "erreur lors de la récupération de l'email et du code de confirmation")
 		return
@@ -108,14 +105,14 @@ func (a *API) handleConfirm(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) handleLogin(w http.ResponseWriter, r *http.Request) {
-	req := authRequest{}
+	req := model.AuthRequest{}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "erreur lors de la récupération de l'email et du password")
 		return
 	}
 
-	email := strings.ToLower(strings.TrimSpace(req.Email))
-	if !strings.Contains(email, "@") {
+	email, ok := normalizeEmail(req.Email)
+	if !ok {
 		writeError(w, http.StatusBadRequest, "format de l'email invalide")
 		return
 	}
@@ -179,8 +176,5 @@ func (a *API) handleLogout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	body := map[string]any{
-		"message": "session supprimée",
-	}
-	writeJSON(w, http.StatusNoContent, body)
+	w.WriteHeader(http.StatusNoContent)
 }

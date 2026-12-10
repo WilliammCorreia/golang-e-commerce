@@ -11,6 +11,12 @@ import (
 	sqlite3 "modernc.org/sqlite/lib"
 )
 
+// Pour savoir si l'email est déjà pris
+func isUniqueViolation(err error) bool {
+	var sqliteErr *sqlite.Error
+	return errors.As(err, &sqliteErr) && sqliteErr.Code() == sqlite3.SQLITE_CONSTRAINT_UNIQUE
+}
+
 // ErrEmailTaken est une erreur qui indique que l'email fourni est déjà utilisé par un autre utilisateur.
 var ErrEmailTaken = errors.New("email déjà utilisé")
 
@@ -24,8 +30,7 @@ func (s *Store) CreateUser(email, passwordHash, confirmCode string) error {
 		email, passwordHash, confirmCode,
 	)
 
-	var sqliteErr *sqlite.Error
-	if errors.As(err, &sqliteErr) && sqliteErr.Code() == sqlite3.SQLITE_CONSTRAINT_UNIQUE {
+	if isUniqueViolation(err) {
 		return ErrEmailTaken
 	}
 	if err != nil {
@@ -63,6 +68,22 @@ func (s *Store) UserByEmail(email string) (model.User, error) {
 	var u model.User
 	err := s.db.QueryRow(
 		`SELECT id, email, password_hash, is_admin, confirmed FROM users WHERE email = ?`, email,
+	).Scan(&u.ID, &u.Email, &u.PasswordHash, &u.IsAdmin, &u.Confirmed)
+	if errors.Is(err, sql.ErrNoRows) {
+		return model.User{}, ErrUserNotFound
+	}
+	if err != nil {
+		return model.User{}, fmt.Errorf("lecture de l'utilisateur : %w", err)
+	}
+
+	return u, nil
+}
+
+// UserById renvoie le compte qui a cet ID
+func (s *Store) UserById(id int64) (model.User, error) {
+	var u model.User
+	err := s.db.QueryRow(
+		`SELECT id, email, password_hash, is_admin, confirmed FROM users WHERE id = ?`, id,
 	).Scan(&u.ID, &u.Email, &u.PasswordHash, &u.IsAdmin, &u.Confirmed)
 	if errors.Is(err, sql.ErrNoRows) {
 		return model.User{}, ErrUserNotFound
@@ -112,5 +133,110 @@ func (s *Store) DeleteSession(token string) error {
 		return fmt.Errorf("suppression de la session : %w", err)
 	}
 
+	return nil
+}
+
+// ListUsers récupère tous les utilisateurs
+func (s *Store) ListUsers() ([]model.User, error) {
+	users := []model.User{}
+
+	rows, err := s.db.Query(`SELECT id, email, is_admin, confirmed FROM users ORDER BY email`)
+	if err != nil {
+		return nil, fmt.Errorf("lecture des utilisateurs : %w", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var u model.User
+		err := rows.Scan(&u.ID, &u.Email, &u.IsAdmin, &u.Confirmed)
+		if err != nil {
+			return nil, fmt.Errorf("lecture d'un utilisateur : %w", err)
+		}
+
+		users = append(users, u)
+	}
+
+	// Next ne dit pas pourquoi il s'est arrêté : rows.Err le dit
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("liste des utilisateurs : %w", err)
+	}
+
+	return users, nil
+}
+
+// DeleteUser supprime le compte id. Ses sessions disparaissent avec lui
+func (s *Store) DeleteUser(id int64) error {
+	res, err := s.db.Exec(`DELETE FROM users WHERE id = ?`, id)
+	if err != nil {
+		return fmt.Errorf("suppression de l'utilisateur : %w", err)
+	}
+
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("suppression de l'utilisateur : %w", err)
+	}
+	if n == 0 {
+		return ErrUserNotFound
+	}
+	return nil
+}
+
+// ConfirmUserByID confirme le compte id sans demander de code : réservé à l'admin.
+func (s *Store) ConfirmUserByID(id int64) error {
+	res, err := s.db.Exec(`UPDATE users SET confirmed = 1, confirm_code = NULL WHERE id = ?`, id)
+	if err != nil {
+		return fmt.Errorf("confirmation de l'utilisateur : %w", err)
+	}
+
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("confirmation de l'utilisateur : %w", err)
+	}
+	if n == 0 {
+		return ErrUserNotFound
+	}
+	return nil
+}
+
+// CreateUserByAdmin crée un compte déjà confirmé : l'admin n'a pas besoin de code
+func (s *Store) CreateUserByAdmin(email, passwordHash string, isAdmin bool) (model.User, error) {
+	res, err := s.db.Exec(
+		`INSERT INTO users (email, password_hash, is_admin, confirmed) VALUES (?, ?, ?, 1)`,
+		email, passwordHash, isAdmin,
+	)
+	if isUniqueViolation(err) {
+		return model.User{}, ErrEmailTaken
+	}
+	if err != nil {
+		return model.User{}, fmt.Errorf("création de l'utilisateur : %w", err)
+	}
+
+	id, err := res.LastInsertId() // l'id que SQLite vient d'attribuer
+	if err != nil {
+		return model.User{}, fmt.Errorf("création de l'utilisateur : %w", err)
+	}
+	return model.User{ID: id, Email: email, IsAdmin: isAdmin, Confirmed: true}, nil
+}
+
+// UpdateUser enregistre l'email et le rôle de u
+func (s *Store) UpdateUser(u model.User) error {
+	res, err := s.db.Exec(
+		`UPDATE users SET email = ?, is_admin = ? WHERE id = ?`,
+		u.Email, u.IsAdmin, u.ID,
+	)
+	if isUniqueViolation(err) {
+		return ErrEmailTaken
+	}
+	if err != nil {
+		return fmt.Errorf("modification de l'utilisateur : %w", err)
+	}
+
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("modification de l'utilisateur : %w", err)
+	}
+	if n == 0 {
+		return ErrUserNotFound
+	}
 	return nil
 }
