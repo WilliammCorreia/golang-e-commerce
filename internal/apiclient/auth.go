@@ -63,3 +63,24 @@ func (c *Client) Logout() error {
 	c.SetToken("")
 	return nil
 }
+
+// ForgotPassword demande un code de réinitialisation par mail (POST /auth/forgot).
+// L'API répond pareil, que le compte existe ou non.
+func (c *Client) ForgotPassword(email string) error {
+	req := model.ForgotPasswordRequest{Email: email}
+
+	if err := c.call("POST", "/auth/forgot", req, nil); err != nil {
+		return fmt.Errorf("mot de passe oublié : %w", err)
+	}
+	return nil
+}
+
+// ResetPassword choisit un nouveau mot de passe avec le code reçu (POST /auth/reset).
+func (c *Client) ResetPassword(email, code, password string) error {
+	req := model.ResetPasswordRequest{Email: email, ResetCode: code, Password: password}
+
+	if err := c.call("POST", "/auth/reset", req, nil); err != nil {
+		return fmt.Errorf("réinitialisation du mot de passe : %w", err)
+	}
+	return nil
+}

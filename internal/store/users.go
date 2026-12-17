@@ -240,3 +240,62 @@ func (s *Store) UpdateUser(u model.User) error {
 	}
 	return nil
 }
+
+// ErrInvalidResetCode signale un code de réinitialisation faux ou déjà utilisé.
+var ErrInvalidResetCode = errors.New("code de réinitialisation invalide")
+
+// SetResetCode enregistre le code de réinitialisation du compte email.
+// Un nouveau code remplace l'ancien.
+func (s *Store) SetResetCode(email, code string) error {
+	res, err := s.db.Exec(`UPDATE users SET reset_code = ? WHERE email = ?`, code, email)
+	if err != nil {
+		return fmt.Errorf("enregistrement du code de réinitialisation : %w", err)
+	}
+
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("enregistrement du code de réinitialisation : %w", err)
+	}
+	if n == 0 {
+		return ErrUserNotFound
+	}
+	return nil
+}
+
+// ResetPassword remplace le mot de passe du compte email si code est le bon.
+// Le code ne sert qu'une fois, et toutes les sessions du compte sont fermées.
+// Ces deux écritures sont liées : elles sont faites dans une transaction.
+func (s *Store) ResetPassword(email, code, passwordHash string) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return fmt.Errorf("réinitialisation du mot de passe : %w", err)
+	}
+	defer tx.Rollback() // annule tout si on sort avant Commit ; sans effet après
+
+	res, err := tx.Exec(
+		`UPDATE users SET password_hash = ?, reset_code = NULL WHERE email = ? AND reset_code = ?`,
+		passwordHash, email, code,
+	)
+	if err != nil {
+		return fmt.Errorf("réinitialisation du mot de passe : %w", err)
+	}
+
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("réinitialisation du mot de passe : %w", err)
+	}
+	if n == 0 {
+		return ErrInvalidResetCode // mauvais email, mauvais code ou code déjà utilisé
+	}
+
+	// Celui qui avait volé une session est déconnecté.
+	_, err = tx.Exec(`DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE email = ?)`, email)
+	if err != nil {
+		return fmt.Errorf("fermeture des sessions : %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("réinitialisation du mot de passe : %w", err)
+	}
+	return nil
+}

@@ -25,3 +25,16 @@ type UpdateUserRequest struct {
 	Email   *string `json:"email,omitempty"`
 	IsAdmin *bool   `json:"is_admin,omitempty"`
 }
+
+// ForgotPasswordRequest est le corps envoyé pour recevoir un code de réinitialisation.
+type ForgotPasswordRequest struct {
+	Email string `json:"email"`
+}
+
+// ResetPasswordRequest est le corps envoyé pour choisir un nouveau mot de passe
+// avec le code reçu par mail.
+type ResetPasswordRequest struct {
+	Email     string `json:"email"`
+	ResetCode string `json:"reset_code"`
+	Password  string `json:"password"`
+}
