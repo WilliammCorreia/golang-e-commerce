@@ -28,6 +28,11 @@ func NewRouter(s *store.Store, m Mailer) http.Handler {
 	mux.HandleFunc("GET /auth/me", a.requireAuth(a.handleMe))
 	mux.HandleFunc("POST /auth/logout", a.requireAuth(a.handleLogout))
 
+	mux.HandleFunc("GET /cart", a.requireAuth(a.handleShowCart))
+	mux.HandleFunc("POST /cart/items", a.requireAuth(a.handleAddCartItem))
+	mux.HandleFunc("PUT /cart/items/{id}", a.requireAuth(a.handleUpdateCartItem))
+	mux.HandleFunc("DELETE /cart/items/{id}", a.requireAuth(a.handleRemoveCartItem))
+
 	mux.HandleFunc("GET /admin/users", a.requireAdmin(a.handleListUsers))
 	mux.HandleFunc("GET /admin/users/{id}", a.requireAdmin(a.handleShowUser))
 	mux.HandleFunc("POST /admin/users", a.requireAdmin(a.handleCreateUser))
