@@ -12,7 +12,7 @@ import (
 func NewClientModel(api *apiclient.Client) tea.Model {
 	menu := newMenu("Bienvenue dans notre boutique ♥", []entree{
 		{"Rechercher un produit", func() tea.Model { return newBientot("Rechercher un produit") }},
-		{"Mon panier", func() tea.Model { return newBientot("Mon panier") }},
+		{"Mon panier", func() tea.Model { return newPanier(api) }},
 		{"Mes commandes", func() tea.Model { return newBientot("Mes commandes") }},
 		{"Quitter", nil},
 	})
