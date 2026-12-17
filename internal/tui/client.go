@@ -11,7 +11,7 @@ import (
 // Pour brancher un écran, on remplace son newBientot par le vrai constructeur.
 func NewClientModel(api *apiclient.Client) tea.Model {
 	menu := newMenu("Bienvenue dans notre boutique ♥", []entree{
-		{"Rechercher un produit", func() tea.Model { return newBientot("Rechercher un produit") }},
+		{"Rechercher un produit", func() tea.Model { return newRecherche(api) }},
 		{"Mon panier", func() tea.Model { return newPanier(api) }},
 		{"Mes commandes", func() tea.Model { return newBientot("Mes commandes") }},
 		{"Quitter", nil},
