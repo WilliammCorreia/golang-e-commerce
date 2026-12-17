@@ -45,7 +45,7 @@ func (c *Client) Login(email, password string) error {
 // Me retourne les informations sur l'utilisateur connecté (GET /auth/me)
 func (c *Client) Me() (model.User, error) {
 	var out struct {
-		Data model.User `json:"data`
+		Data model.User `json:"data"`
 	}
 
 	if err := c.call("GET", "/auth/me", nil, &out); err != nil {

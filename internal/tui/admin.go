@@ -7,14 +7,13 @@ import (
 )
 
 // NewAdminModel crée l'application admin, sur le même principe que NewClientModel.
+// Seul un compte administrateur passe l'écran de connexion.
 func NewAdminModel(api *apiclient.Client) tea.Model {
-	_ = api // servira dès qu'un vrai écran sera branché
-
 	menu := newMenu("Administration", []entree{
 		{"Gérer les produits", func() tea.Model { return newBientot("Gérer les produits") }},
 		{"Gérer les commandes", func() tea.Model { return newBientot("Gérer les commandes") }},
-		{"Gérer les utilisateurs", func() tea.Model { return newBientot("Gérer les utilisateurs") }},
+		{"Gérer les utilisateurs", func() tea.Model { return newUsers(api) }},
 		{"Quitter", nil},
 	})
-	return newApp(menu)
+	return newAuth(api, true, func() tea.Model { return newApp(menu) })
 }
