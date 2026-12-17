@@ -12,18 +12,6 @@ import (
 	"e-commerce/internal/store"
 )
 
-type createUserRequest struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
-	IsAdmin  bool   `json:"is_admin"`
-}
-
-// Les pointeurs distinguent un champ absent (nil) d'un champ envoyé à "" ou à false.
-type modifyUserRequest struct {
-	Email   *string `json:"email"`
-	IsAdmin *bool   `json:"is_admin"`
-}
-
 // pathID lit le {id} de l'URL. ok vaut false si ce n'est pas un nombre.
 func pathID(r *http.Request) (int64, bool) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
@@ -123,7 +111,7 @@ func (a *API) handleConfirmUser(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) handleCreateUser(w http.ResponseWriter, r *http.Request) {
-	var req createUserRequest
+	var req model.CreateUserRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "corps de requête invalide")
 		return
@@ -171,7 +159,7 @@ func (a *API) handleModifyUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var req modifyUserRequest
+	var req model.UpdateUserRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "corps de requête invalide")
 		return
