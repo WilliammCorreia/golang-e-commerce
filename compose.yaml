@@ -8,6 +8,7 @@ services:
     environment:
       COLORTERM: truecolor # couleurs 24 bits pour les interfaces Charm (sinon 16 couleurs)
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8080:8080" # API
+      - "127.0.0.1:2222:2222" # SSH
     volumes:
       - .:/home/go

@@ -25,10 +25,20 @@ go run ./cmd/seed     # données de démonstration (base vide uniquement)
 go run ./cmd/server   # API
 go run ./cmd/client   # application client
 go run ./cmd/admin    # application administrateur
+go run ./cmd/ssh      # accès SSH aux deux applications (port 2222)
 go test ./...         # tests
 ```
 
 Pour arrêter : `docker compose down`.
+
+## Accès SSH
+
+Avec l'API et `go run ./cmd/ssh` lancés dans le conteneur, depuis ta machine :
+
+```bash
+ssh -p 2222 localhost         # application client
+ssh -p 2222 admin@localhost   # application administrateur
+```
 
 ## Données de démonstration
 
@@ -53,6 +63,7 @@ cmd/
   server/     point d'entrée de l'API
   client/     point d'entrée de l'application client
   admin/      point d'entrée de l'application administrateur
+  ssh/        serveur SSH (wish) qui sert les deux applications
   seed/       données de démonstration (développement)
 internal/
   api/        routeur, handlers, middleware d'authentification
