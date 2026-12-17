@@ -342,3 +342,86 @@ func TestUserByEmail(t *testing.T) {
 		t.Errorf("compte inexistant : erreur %v, attendu %v", err, ErrUserNotFound)
 	}
 }
+
+func TestSetResetCode(t *testing.T) {
+	tests := []struct {
+		name    string
+		email   string
+		wantErr error
+	}{
+		{"compte existant", "alice@example.com", nil},
+		{"compte inexistant", "personne@example.com", ErrUserNotFound},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newSeededStore(t)
+			err := s.SetResetCode(tt.email, "RESET1")
+
+			if !errors.Is(err, tt.wantErr) {
+				t.Errorf("SetResetCode(%q) : %v, attendu : %v", tt.email, err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestResetPassword(t *testing.T) {
+	tests := []struct {
+		name    string
+		email   string
+		code    string
+		wantErr error
+	}{
+		{"bon code", "alice@example.com", "RESET1", nil},
+		{"mauvais code", "alice@example.com", "FAUX00", ErrInvalidResetCode},
+		{"code vide", "alice@example.com", "", ErrInvalidResetCode},
+		{"code d'un autre compte", "bruno@example.com", "RESET1", ErrInvalidResetCode},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newSeededStore(t)
+			if err := s.SetResetCode("alice@example.com", "RESET1"); err != nil {
+				t.Fatalf("SetResetCode : %v", err)
+			}
+
+			err := s.ResetPassword(tt.email, tt.code, "nouveau-hash")
+			if !errors.Is(err, tt.wantErr) {
+				t.Errorf("ResetPassword(%q, %q) : %v, attendu : %v", tt.email, tt.code, err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestResetPasswordEffets(t *testing.T) {
+	s := newSeededStore(t)
+	aliceID := userID(t, s, "alice@example.com")
+	if err := s.CreateSession(aliceID, "JETON-ALICE"); err != nil {
+		t.Fatalf("CreateSession : %v", err)
+	}
+	if err := s.SetResetCode("alice@example.com", "RESET1"); err != nil {
+		t.Fatalf("SetResetCode : %v", err)
+	}
+	if err := s.ResetPassword("alice@example.com", "RESET1", "nouveau-hash"); err != nil {
+		t.Fatalf("ResetPassword : %v", err)
+	}
+
+	// 1. Le mot de passe a changé.
+	user, err := s.UserByEmail("alice@example.com")
+	if err != nil {
+		t.Fatalf("UserByEmail : %v", err)
+	}
+	if user.PasswordHash != "nouveau-hash" {
+		t.Errorf("hash : %q, attendu nouveau-hash", user.PasswordHash)
+	}
+
+	// 2. Les anciennes sessions sont fermées.
+	if _, err := s.UserBySession("JETON-ALICE"); !errors.Is(err, ErrSessionNotFound) {
+		t.Errorf("session après réinitialisation : %v, attendu %v", err, ErrSessionNotFound)
+	}
+
+	// 3. Le code ne sert qu'une fois.
+	if err := s.ResetPassword("alice@example.com", "RESET1", "autre-hash"); !errors.Is(err, ErrInvalidResetCode) {
+		t.Errorf("code réutilisé : %v, attendu %v", err, ErrInvalidResetCode)
+	}
+}

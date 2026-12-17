@@ -21,6 +21,8 @@ const (
 	etapeConnexion                    // email + mot de passe
 	etapeInscription                  // email + nouveau mot de passe
 	etapeCode                         // code de confirmation reçu par mail
+	etapeOubli                        // email du compte dont on a oublié le mot de passe
+	etapeReset                        // code reçu par mail + nouveau mot de passe
 )
 
 // Résultats des appels à l'API. Une tea.Cmd les renvoie à Update.
@@ -28,6 +30,8 @@ type (
 	connexionMsg   struct{ err error }
 	inscriptionMsg struct{ err error }
 	codeMsg        struct{ err error }
+	oubliMsg       struct{ err error }
+	resetMsg       struct{ err error }
 )
 
 // authModel est le premier écran des deux applications. Une fois
@@ -63,6 +67,7 @@ func (m authModel) ouvrir(e etapeAuth) authModel {
 			huh.NewSelect[etapeAuth]().Key("choix").Title("Que veux-tu faire ?").Options(
 				huh.NewOption("Se connecter", etapeConnexion),
 				huh.NewOption("Créer un compte", etapeInscription),
+				huh.NewOption("Mot de passe oublié", etapeOubli),
 			),
 		))
 	case etapeConnexion:
@@ -72,6 +77,13 @@ func (m authModel) ouvrir(e etapeAuth) authModel {
 	case etapeCode:
 		m.form = huh.NewForm(huh.NewGroup(
 			huh.NewInput().Key("code").Title("Code reçu pour " + m.email).CharLimit(6).Validate(obligatoire),
+		))
+	case etapeOubli:
+		m.form = huh.NewForm(huh.NewGroup(champEmail(m.email)))
+	case etapeReset:
+		m.form = huh.NewForm(huh.NewGroup(
+			huh.NewInput().Key("code").Title("Code reçu pour "+m.email).CharLimit(6).Validate(obligatoire),
+			champMotDePasse(true),
 		))
 	}
 	m.form = m.form.WithWidth(50)
@@ -125,6 +137,26 @@ func (m authModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.message, m.erreur = "Compte confirmé : tu peux te connecter.", false
 		m = m.ouvrir(etapeConnexion)
 		return m, m.form.Init()
+
+	case oubliMsg:
+		m.attente = false
+		if msg.err != nil {
+			m = m.ouvrir(etapeOubli).avecErreur(msg.err)
+			return m, m.form.Init()
+		}
+		m.message, m.erreur = "Si ce compte existe, un code vient de partir par mail.", false
+		m = m.ouvrir(etapeReset)
+		return m, m.form.Init()
+
+	case resetMsg:
+		m.attente = false
+		if msg.err != nil {
+			m = m.ouvrir(etapeReset).avecErreur(msg.err)
+			return m, m.form.Init()
+		}
+		m.message, m.erreur = "Mot de passe modifié : tu peux te connecter.", false
+		m = m.ouvrir(etapeConnexion)
+		return m, m.form.Init()
 	}
 
 	if m.attente {
@@ -170,6 +202,20 @@ func (m authModel) valider() (tea.Model, tea.Cmd) {
 		return m, func() tea.Msg {
 			return codeMsg{err: api.Confirm(email, code)}
 		}
+
+	case etapeOubli:
+		email := m.form.GetString("email")
+		m.email, m.attente = email, true
+		return m, func() tea.Msg {
+			return oubliMsg{err: api.ForgotPassword(email)}
+		}
+
+	case etapeReset:
+		email, code, mdp := m.email, m.form.GetString("code"), m.form.GetString("password")
+		m.attente = true
+		return m, func() tea.Msg {
+			return resetMsg{err: api.ResetPassword(email, code, mdp)}
+		}
 	}
 	return m, nil
 }
@@ -187,6 +233,8 @@ func (m authModel) View() tea.View {
 		etapeConnexion:   "Connexion",
 		etapeInscription: "Créer un compte",
 		etapeCode:        "Confirmer le compte",
+		etapeOubli:       "Mot de passe oublié",
+		etapeReset:       "Nouveau mot de passe",
 	}
 	titre := titres[m.etape]
 	if m.admin {
