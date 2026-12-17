@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS products (
 	category	TEXT NOT NULL,
 	price_ht	INTEGER NOT NULL CHECK (price_ht >= 0),
 	tva_bp		INTEGER NOT NULL DEFAULT 2000 CHECK (tva_bp >= 0),
+	active		INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)), -- 0 = désindexé du catalogue
 	created_at	TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 

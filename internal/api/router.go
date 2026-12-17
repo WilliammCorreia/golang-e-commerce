@@ -35,6 +35,12 @@ func NewRouter(s *store.Store, m Mailer) http.Handler {
 	mux.HandleFunc("DELETE /admin/users/{id}", a.requireAdmin(a.handleDeleteUser))
 	mux.HandleFunc("POST /admin/users/{id}/confirm", a.requireAdmin(a.handleConfirmUser))
 
+	mux.HandleFunc("GET /admin/products", a.requireAdmin(a.handleAdminListProducts))
+	mux.HandleFunc("GET /admin/products/{id}", a.requireAdmin(a.handleAdminShowProduct))
+	mux.HandleFunc("POST /admin/products", a.requireAdmin(a.handleAdminCreateProduct))
+	mux.HandleFunc("PUT /admin/products/{id}", a.requireAdmin(a.handleAdminUpdateProduct))
+	mux.HandleFunc("DELETE /admin/products/{id}", a.requireAdmin(a.handleAdminDeleteProduct))
+
 	return mux
 }
 
