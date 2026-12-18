@@ -163,7 +163,7 @@ func (m authModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil // on ignore les touches pendant un appel
 	}
 
-	// Le reste va au formulaire huh (voir la section Charm du CLAUDE.md).
+	// Le reste va au formulaire huh
 	form, cmd := m.form.Update(msg)
 	m.form = form.(*huh.Form)
 	if m.form.State == huh.StateCompleted {
