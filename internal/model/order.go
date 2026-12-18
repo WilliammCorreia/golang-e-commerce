@@ -71,3 +71,15 @@ func (o Order) Total() int64 {
 	}
 	return total
 }
+
+// StatusUpdate est le corps envoyé par l'admin pour changer le statut d'une commande.
+type StatusUpdate struct {
+	Status OrderStatus `json:"status"`
+	Reason string      `json:"reason,omitempty"` // obligatoire pour annuler
+}
+
+// AdminOrderRequest est le corps envoyé par l'admin pour créer une commande à un client.
+type AdminOrderRequest struct {
+	UserEmail string            `json:"user_email"`
+	Items     []CartItemRequest `json:"items"`
+}

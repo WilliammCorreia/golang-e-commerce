@@ -35,6 +35,10 @@ func NewRouter(s *store.Store, m Mailer) http.Handler {
 
 	mux.HandleFunc("GET /products", a.requireAuth(a.handleSearchProducts))
 
+	mux.HandleFunc("GET /orders", a.requireAuth(a.handleListOrders))
+	mux.HandleFunc("GET /orders/{id}", a.requireAuth(a.handleShowOrder))
+	mux.HandleFunc("POST /orders", a.requireAuth(a.handlePayCart))
+
 	mux.HandleFunc("GET /admin/users", a.requireAdmin(a.handleListUsers))
 	mux.HandleFunc("GET /admin/users/{id}", a.requireAdmin(a.handleShowUser))
 	mux.HandleFunc("POST /admin/users", a.requireAdmin(a.handleCreateUser))
@@ -47,6 +51,11 @@ func NewRouter(s *store.Store, m Mailer) http.Handler {
 	mux.HandleFunc("POST /admin/products", a.requireAdmin(a.handleAdminCreateProduct))
 	mux.HandleFunc("PUT /admin/products/{id}", a.requireAdmin(a.handleAdminUpdateProduct))
 	mux.HandleFunc("DELETE /admin/products/{id}", a.requireAdmin(a.handleAdminDeleteProduct))
+
+	mux.HandleFunc("GET /admin/orders", a.requireAdmin(a.handleAdminListOrders))
+	mux.HandleFunc("GET /admin/orders/{id}", a.requireAdmin(a.handleAdminShowOrder))
+	mux.HandleFunc("POST /admin/orders", a.requireAdmin(a.handleAdminCreateOrder))
+	mux.HandleFunc("PATCH /admin/orders/{id}/status", a.requireAdmin(a.handleAdminUpdateOrderStatus))
 
 	return mux
 }

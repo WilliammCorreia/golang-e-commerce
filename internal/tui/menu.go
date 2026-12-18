@@ -1,6 +1,9 @@
 package tui
 
-import tea "charm.land/bubbletea/v2"
+import (
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+)
 
 // entree est une ligne du menu : son libellé et la fonction qui crée l'écran.
 // ouvrir vaut nil pour la ligne "Quitter".
@@ -52,16 +55,16 @@ func (m menuModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// View affiche le titre, les lignes (la sélectionnée en couleur) et l'aide.
+// View affiche la bannière, le titre, les lignes du menu et l'aide.
 func (m menuModel) View() tea.View {
-	s := styleTitre.Render(m.titre) + "\n"
+	lignes := []string{banniere(), "", degrade(m.titre, rose, fuchsia, violet), ""}
 	for i, e := range m.entrees {
 		if i == m.curseur {
-			s += styleSelection.Render("> "+e.libelle) + "\n"
+			lignes = append(lignes, styleSelection.Render("❯ "+e.libelle+" ❮"))
 		} else {
-			s += "  " + e.libelle + "\n"
+			lignes = append(lignes, styleTexte.Render(e.libelle))
 		}
 	}
-	s += "\n" + styleAide.Render("↑/↓ se déplacer • Entrée valider • q quitter")
-	return tea.NewView(styleCadre.Render(s))
+	lignes = append(lignes, "", styleAide.Render("↑/↓ se déplacer • Entrée valider • q quitter"))
+	return tea.NewView(styleCadre.Render(lipgloss.JoinVertical(lipgloss.Center, lignes...)))
 }

@@ -1,6 +1,9 @@
 package tui
 
-import tea "charm.land/bubbletea/v2"
+import (
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+)
 
 // NavigateMsg demande d'afficher un autre écran.
 type NavigateMsg struct {
@@ -30,6 +33,8 @@ func Back() tea.Msg {
 type app struct {
 	menu    tea.Model // le menu principal
 	courant tea.Model // l'écran ouvert, nil quand on est sur le menu
+	largeur int       // taille du terminal, pour centrer l'écran
+	hauteur int
 }
 
 // newApp crée l'application, qui démarre sur le menu.
@@ -45,6 +50,8 @@ func (a app) Init() tea.Cmd {
 // Update gère la navigation, puis passe le message à l'écran affiché.
 func (a app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case tea.WindowSizeMsg: // envoyé au démarrage et à chaque redimensionnement
+		a.largeur, a.hauteur = msg.Width, msg.Height
 	case tea.KeyPressMsg:
 		if msg.String() == "ctrl+c" { // marche partout, même dans un formulaire
 			return a, tea.Quit
@@ -67,13 +74,16 @@ func (a app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return a, cmd
 }
 
-// View affiche l'écran courant en plein écran.
+// View affiche l'écran courant en plein écran, centré dans le terminal.
 func (a app) View() tea.View {
 	var v tea.View
 	if a.courant == nil {
 		v = a.menu.View()
 	} else {
 		v = a.courant.View()
+	}
+	if a.largeur > 0 {
+		v.Content = lipgloss.Place(a.largeur, a.hauteur, lipgloss.Center, lipgloss.Center, v.Content)
 	}
 	v.AltScreen = true // réglé ici une fois pour tous les écrans
 	return v

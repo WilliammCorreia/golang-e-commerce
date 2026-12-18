@@ -207,10 +207,10 @@ func (s *Store) PayCart(userID int64, cardLast4, cardExpiry string) (model.Order
 }
 
 // readCart lit le panier du client avec le prix TTC actuel de chaque produit.
-// Un client sans panier donne une liste vide.
+// Un produit désindexé par l'admin bloque le paiement avec ErrProductInactive.
 func readCart(tx *sql.Tx, userID int64) (int64, []cartLine, error) {
 	rows, err := tx.Query(`
-		SELECT c.id, ci.product_id, ci.quantity, p.price_ht, p.tva_bp
+		SELECT c.id, ci.product_id, ci.quantity, p.price_ht, p.tva_bp, p.active
 		FROM carts c
 		JOIN cart_items ci ON ci.cart_id = c.id
 		JOIN products p ON p.id = ci.product_id
@@ -225,8 +225,12 @@ func readCart(tx *sql.Tx, userID int64) (int64, []cartLine, error) {
 	for rows.Next() {
 		var l cartLine
 		var priceHT, tvaBP int64
-		if err := rows.Scan(&cartID, &l.productID, &l.quantity, &priceHT, &tvaBP); err != nil {
+		var active bool
+		if err := rows.Scan(&cartID, &l.productID, &l.quantity, &priceHT, &tvaBP, &active); err != nil {
 			return 0, nil, fmt.Errorf("lecture d'une ligne du panier : %w", err)
+		}
+		if !active {
+			return 0, nil, ErrProductInactive
 		}
 		l.unitPriceTTC = model.PriceTTC(priceHT, tvaBP) // le prix est figé ici
 		lines = append(lines, l)
@@ -264,4 +268,80 @@ func (s *Store) UpdateOrderStatus(reference string, status model.OrderStatus, re
 		return ErrOrderNotFound
 	}
 	return nil
+}
+
+// CreateOrderForUser crée une commande en attente pour un client, choisie par l'admin.
+// Un même produit saisi deux fois devient une seule ligne avec les quantités additionnées.
+func (s *Store) CreateOrderForUser(email string, items []model.CartItemRequest) (model.Order, error) {
+	if len(items) == 0 {
+		return model.Order{}, ErrCartEmpty
+	}
+
+	tx, err := s.db.Begin()
+	if err != nil {
+		return model.Order{}, fmt.Errorf("début de la transaction : %w", err)
+	}
+	defer tx.Rollback()
+
+	var userID int64
+	err = tx.QueryRow(`SELECT id FROM users WHERE email = ?`, strings.TrimSpace(email)).Scan(&userID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return model.Order{}, ErrUserNotFound
+	}
+	if err != nil {
+		return model.Order{}, fmt.Errorf("recherche du client : %w", err)
+	}
+
+	quantities := map[string]int{} // référence du produit vers quantité totale
+	var references []string        // garde l'ordre de saisie
+	for _, it := range items {
+		if it.Quantity < 1 {
+			return model.Order{}, ErrInvalidQuantity
+		}
+		ref := strings.ToUpper(strings.TrimSpace(it.ProductID))
+		if _, deja := quantities[ref]; !deja {
+			references = append(references, ref)
+		}
+		quantities[ref] += it.Quantity
+	}
+
+	reference, err := ids.New(ids.Order)
+	if err != nil {
+		return model.Order{}, err
+	}
+	res, err := tx.Exec(`INSERT INTO orders (reference, user_id, status) VALUES (?, ?, ?)`,
+		reference, userID, model.StatusPending)
+	if err != nil {
+		return model.Order{}, fmt.Errorf("création de la commande : %w", err)
+	}
+	orderID, err := res.LastInsertId()
+	if err != nil {
+		return model.Order{}, fmt.Errorf("création de la commande : %w", err)
+	}
+
+	for _, ref := range references {
+		var productID, priceHT, tvaBP int64
+		var active bool
+		err := tx.QueryRow(`SELECT id, price_ht, tva_bp, active FROM products WHERE reference = ?`, ref).
+			Scan(&productID, &priceHT, &tvaBP, &active)
+		if errors.Is(err, sql.ErrNoRows) {
+			return model.Order{}, fmt.Errorf("%w : %s", ErrProductNotFound, ref)
+		}
+		if err != nil {
+			return model.Order{}, fmt.Errorf("lecture du produit %s : %w", ref, err)
+		}
+		if !active {
+			return model.Order{}, fmt.Errorf("%w : %s", ErrProductInactive, ref)
+		}
+		_, err = tx.Exec(`INSERT INTO order_items (order_id, product_id, quantity, unit_price_ttc) VALUES (?, ?, ?, ?)`,
+			orderID, productID, quantities[ref], model.PriceTTC(priceHT, tvaBP))
+		if err != nil {
+			return model.Order{}, fmt.Errorf("ajout du produit %s : %w", ref, err)
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return model.Order{}, fmt.Errorf("validation de la commande : %w", err)
+	}
+	return s.GetOrder(reference)
 }
