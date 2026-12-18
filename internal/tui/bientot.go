@@ -28,8 +28,5 @@ func (m bientotModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 // View affiche le titre et un message d'attente.
 func (m bientotModel) View() tea.View {
-	s := styleTitre.Render(m.titre) + "\n" +
-		"Bientôt disponible.\n\n" +
-		styleAide.Render("Échap retour au menu")
-	return tea.NewView(styleCadre.Render(s))
+	return page(m.titre, styleTexte.Render("Bientôt disponible."), "Échap retour au menu")
 }

@@ -27,14 +27,27 @@ type Card struct {
 // Validate vérifie la carte et renvoie la première erreur trouvée, ou nil.
 // now est un paramètre pour que les tests choisissent la date du jour.
 func (c Card) Validate(now time.Time) error {
-	number := normalizeNumber(c.Number)
+	if err := CheckNumber(c.Number); err != nil {
+		return err
+	}
+	if err := CheckExpiry(c.Expiry, now); err != nil {
+		return err
+	}
+	return CheckCVC(c.CVC)
+}
+
+// CheckNumber vérifie le numéro : 13 à 19 chiffres qui passent l'algorithme de Luhn.
+func CheckNumber(number string) error {
+	number = normalizeNumber(number)
 	if len(number) < 13 || len(number) > 19 || !onlyDigits(number) || !LuhnValid(number) {
 		return ErrCardNumber
 	}
-	if err := checkExpiry(c.Expiry, now); err != nil {
-		return err
-	}
-	if len(c.CVC) != 3 || !onlyDigits(c.CVC) {
+	return nil
+}
+
+// CheckCVC vérifie que le CVC fait exactement 3 chiffres.
+func CheckCVC(cvc string) error {
+	if len(cvc) != 3 || !onlyDigits(cvc) {
 		return ErrCardCVC
 	}
 	return nil
@@ -68,9 +81,9 @@ func LuhnValid(number string) bool {
 	return sum%10 == 0
 }
 
-// checkExpiry vérifie le format MM/AA et que la carte n'est pas expirée.
+// CheckExpiry vérifie le format MM/AA et que la carte n'est pas expirée.
 // Une carte reste valable jusqu'à la fin de son mois.
-func checkExpiry(expiry string, now time.Time) error {
+func CheckExpiry(expiry string, now time.Time) error {
 	mm, aa, ok := strings.Cut(expiry, "/") // "12/27" donne "12" et "27"
 	if !ok || len(mm) != 2 || len(aa) != 2 || !onlyDigits(mm) || !onlyDigits(aa) {
 		return ErrCardExpiry

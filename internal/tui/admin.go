@@ -11,7 +11,7 @@ import (
 func NewAdminModel(api *apiclient.Client) tea.Model {
 	menu := newMenu("Administration", []entree{
 		{"Gérer les produits", func() tea.Model { return newProduits(api) }},
-		{"Gérer les commandes", func() tea.Model { return newBientot("Gérer les commandes") }},
+		{"Gérer les commandes", func() tea.Model { return newAdminOrders(api) }},
 		{"Gérer les utilisateurs", func() tea.Model { return newUsers(api) }},
 		{"Quitter", nil},
 	})

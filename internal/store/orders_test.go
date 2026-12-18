@@ -204,3 +204,66 @@ func TestUpdateOrderStatus(t *testing.T) {
 		})
 	}
 }
+
+func TestPayCartProduitDesindexe(t *testing.T) {
+	s := newSeededStore(t)
+	bruno := userID(t, s, "bruno@example.com")
+	if _, err := s.db.Exec(`UPDATE products SET active = 0 WHERE reference = 'PDT-CASQUE'`); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.PayCart(bruno, "4242", "12/27"); !errors.Is(err, ErrProductInactive) {
+		t.Fatalf("erreur = %v ; attendu ErrProductInactive", err)
+	}
+	// Le paiement a échoué : le panier doit être intact.
+	cart, err := s.CartByUser(bruno)
+	if err != nil || len(cart.Items) != 2 {
+		t.Errorf("panier après échec = %+v, %v ; attendu 2 lignes", cart, err)
+	}
+}
+
+func TestCreateOrderForUser(t *testing.T) {
+	s := newSeededStore(t)
+
+	t.Run("commande en attente, doublons regroupés", func(t *testing.T) {
+		o, err := s.CreateOrderForUser("charlie@example.com", []model.CartItemRequest{
+			{ProductID: "PDT-CLAVIE", Quantity: 1},
+			{ProductID: "pdt-souris", Quantity: 1},
+			{ProductID: "PDT-CLAVIE", Quantity: 2},
+		})
+		if err != nil {
+			t.Fatalf("erreur inattendue : %v", err)
+		}
+		if o.Status != model.StatusPending || o.UserEmail != "charlie@example.com" || o.CardLast4 != "" {
+			t.Errorf("commande créée = %+v", o)
+		}
+		if len(o.Items) != 2 || o.Total() != 3*7199+3599 {
+			t.Errorf("%d lignes, total %d ; attendu 2 lignes, total %d", len(o.Items), o.Total(), 3*7199+3599)
+		}
+	})
+
+	errorTests := []struct {
+		name     string
+		email    string
+		items    []model.CartItemRequest
+		expected error
+	}{
+		{"client inconnu", "personne@example.com", []model.CartItemRequest{{ProductID: "PDT-CLAVIE", Quantity: 1}}, ErrUserNotFound},
+		{"aucun produit", "alice@example.com", nil, ErrCartEmpty},
+		{"produit inconnu", "alice@example.com", []model.CartItemRequest{{ProductID: "PDT-XXXXXX", Quantity: 1}}, ErrProductNotFound},
+		{"quantité nulle", "alice@example.com", []model.CartItemRequest{{ProductID: "PDT-CLAVIE", Quantity: 0}}, ErrInvalidQuantity},
+	}
+	for _, tt := range errorTests {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, err := s.CreateOrderForUser(tt.email, tt.items); !errors.Is(err, tt.expected) {
+				t.Errorf("erreur = %v ; attendu %v", err, tt.expected)
+			}
+		})
+	}
+
+	// Une commande ratée ne doit rien laisser en base.
+	orders, err := s.ListAllOrders()
+	if err != nil || len(orders) != 4 {
+		t.Errorf("%d commandes, %v ; attendu 3 du seed plus 1 créée", len(orders), err)
+	}
+}
