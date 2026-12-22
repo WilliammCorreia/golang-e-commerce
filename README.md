@@ -56,6 +56,20 @@ Produits du catalogue : `PDT-CLAVIE`, `PDT-SOURIS`, `PDT-ECRAN1`,
 `PDT-CASQUE`, `PDT-THE001` et `PDT-CAHIER`. Pour repartir de zéro, supprime
 `ecommerce.db` puis relance le seed.
 
+## Déploiement sur un serveur (VPS)
+
+Sur le VPS, avec Docker installé et le dépôt cloné :
+
+```sh
+docker compose -f compose.prod.yaml up -d --build
+```
+
+Ensuite, depuis n'importe quel ordinateur, avec les comptes des données de
+démonstration ci-dessous :
+
+- `ssh -p 2222 admin@<adresse-du-vps>` pour l'administration ;
+- `ssh -p 2222 client@<adresse-du-vps>` pour la boutique.
+
 ## Organisation du code
 
 ```
