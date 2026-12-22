@@ -1,0 +1,48 @@
+services:
+  seed:
+    build:
+      context: .
+      dockerfile: Dockerfile.prod
+    image: e-commerce-prod
+    command: seed
+    environment:
+      DB_PATH: /data/ecommerce.db
+    volumes:
+      - db:/data
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.prod
+    image: e-commerce-prod
+    command: server
+    restart: unless-stopped
+    environment:
+      LISTEN_ADDR: ":8080"
+      DB_PATH: /data/ecommerce.db
+    volumes:
+      - db:/data
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+
+  ssh:
+    build:
+      context: .
+      dockerfile: Dockerfile.prod
+    image: e-commerce-prod
+    command: ssh
+    restart: unless-stopped
+    environment:
+      SSH_ADDR: ":2222"
+      API_URL: http://api:8080
+    ports:
+      - "2222:2222"
+    volumes:
+      - ssh_keys:/data
+    depends_on:
+      - api
+
+volumes:
+  db:
+  ssh_keys:

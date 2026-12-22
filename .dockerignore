@@ -4,3 +4,6 @@
 .cache/
 .ash_history
 .config/
+ssh_keys/
+bin/
+coverage.out
